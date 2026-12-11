@@ -9,7 +9,8 @@ import { telnyx, discar as discarTelnyx, lerWebhook, tratarEvento } from "./tele
 import { tratarMidia } from "./sessao.js";
 
 const { PORT = 3000, ADMIN_TOKEN } = process.env;
-process.env.PUBLIC_URL ||= `http://localhost:${PORT}`;
+// No Render, o endereço público vem pronto em RENDER_EXTERNAL_URL.
+process.env.PUBLIC_URL ||= process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`;
 const { PUBLIC_URL } = process.env;
 
 const app = express();
@@ -48,6 +49,7 @@ app.post("/telnyx/webhook", express.raw({ type: "*/*" }), async (req, res) => {
   tratarEvento(evento, finalizar).catch((e) => console.error("[telnyx] evento:", e.message));
 });
 
+app.get("/saude", (req, res) => res.json({ ok: true })); // usado pelo Render para saber se está no ar
 app.use(express.json({ limit: "2mb" }));
 app.use(express.static(path.resolve("public")));
 

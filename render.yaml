@@ -1,0 +1,37 @@
+# Configuração para o Render (render.com).
+# Chaves secretas: preencha no painel do Render, nunca neste arquivo.
+services:
+  - type: web
+    name: ligacoes-ia
+    runtime: node
+    plan: starter # o plano grátis "dorme" e faria as ligações falharem
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /saude
+    disk:
+      name: dados
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_FILE
+        value: /var/data/db.json
+      - key: TZ_EMPRESA
+        value: America/Sao_Paulo
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: TELNYX_PUBLIC_KEY
+        value: arnUyXyZzC8ekfLkIXTI+j+ekvtirhSShOuUrXP7CQ4=
+      - key: TELNYX_CONNECTION_ID
+        value: "3111585042766234982"
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: TELNYX_API_KEY
+        sync: false
+      - key: DEEPGRAM_API_KEY
+        sync: false
+      - key: CARTESIA_API_KEY
+        sync: false
+      - key: CARTESIA_VOICE_ID
+        sync: false
