@@ -1,0 +1,23 @@
+{
+  "name": "ligacoes-ia",
+  "version": "1.0.0",
+  "description": "Sistema de ligações telefônicas com IA para empresas (Twilio + Claude)",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node test/e2e.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "telnyx": "^7.34.0",
+    "ws": "^8.23.2",
+    "zod": "^4.6.7"
+  }
+}
