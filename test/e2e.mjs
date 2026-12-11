@@ -87,7 +87,7 @@ try {
   const audioCliente = setInterval(() => ws.readyState === 1 && ws.send(JSON.stringify({ event: "media", media: { track: "inbound", payload: Buffer.alloc(160, 0x7f).toString("base64") } })), 20);
 
   await esperar(() => dg, 3000, "deepgram conectar");
-  check(dgAuth === "Token dg-key" && dgQuery.get("encoding") === "mulaw" && dgQuery.get("sample_rate") === "8000" && dgQuery.get("language") === "pt-BR", "Deepgram: auth e parâmetros mu-law 8k pt-BR");
+  check(dgAuth === "Token dg-key" && dgQuery.get("encoding") === "mulaw" && dgQuery.get("sample_rate") === "8000" && dgQuery.get("language") === "multi", "Deepgram: auth e parâmetros mu-law 8k multilíngue");
   await esperar(() => midia.length >= 20, 3000, "saudação tocar");
   check(ttsPedidos[0]?.transcript === "Olá, Clínica Sorriso!" && ttsPedidos[0].output_format.encoding === "pcm_mulaw" && ttsPedidos[0].output_format.sample_rate === 8000, "Saudação sintetizada na Cartesia (mu-law 8k)");
   const t0 = Date.now(); const n0 = midia.length;

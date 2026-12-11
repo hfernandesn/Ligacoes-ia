@@ -2,7 +2,8 @@
 import WebSocket from "ws";
 
 const DG_MODEL = process.env.DEEPGRAM_MODEL || "nova-3";
-const DG_LANG = process.env.DEEPGRAM_LANGUAGE || "pt-BR";
+// "multi" = reconhece vários idiomas (português, inglês, espanhol...) na mesma ligação.
+const DG_LANG = process.env.DEEPGRAM_LANGUAGE || "multi";
 const CARTESIA_VERSION = process.env.CARTESIA_VERSION || "2026-03-01";
 const CARTESIA_MODEL = process.env.CARTESIA_MODEL || "sonic-3";
 
