@@ -3,8 +3,19 @@ import Telnyx from "telnyx";
 import { EventEmitter } from "node:events";
 import { db } from "./db.js";
 
-const { TELNYX_API_KEY, TELNYX_CONNECTION_ID, TELNYX_PUBLIC_KEY } = process.env;
-export const telnyx = TELNYX_API_KEY ? new Telnyx({ apiKey: TELNYX_API_KEY, publicKey: TELNYX_PUBLIC_KEY || null }) : null;
+// Lê as chaves na hora de usar (elas podem ser configuradas pelo painel sem reiniciar).
+let _tx = null;
+let _assinatura = "";
+export function telnyx() {
+  const { TELNYX_API_KEY, TELNYX_PUBLIC_KEY } = process.env;
+  if (!TELNYX_API_KEY) return null;
+  const assinatura = TELNYX_API_KEY + "|" + (TELNYX_PUBLIC_KEY || "");
+  if (!_tx || assinatura !== _assinatura) {
+    _tx = new Telnyx({ apiKey: TELNYX_API_KEY, publicKey: TELNYX_PUBLIC_KEY || null });
+    _assinatura = assinatura;
+  }
+  return _tx;
+}
 
 // Avisos internos: "amd:<callControlId>" (resultado da detecção de caixa postal) e "fim:<callControlId>".
 export const eventos = new EventEmitter();
@@ -21,10 +32,12 @@ const STREAM = () => ({
 });
 
 export async function discar({ empresa, numero, chamada }) {
-  if (!telnyx) throw new Error("Telnyx não configurada (TELNYX_API_KEY)");
-  if (!TELNYX_CONNECTION_ID) throw new Error("Falta TELNYX_CONNECTION_ID (ID do Call Control App)");
-  const r = await telnyx.calls.dial({
-    connection_id: TELNYX_CONNECTION_ID,
+  const tx = telnyx();
+  if (!tx) throw new Error("Telnyx não configurada: cole a API Key da Telnyx em Configurações");
+  const connectionId = process.env.TELNYX_CONNECTION_ID;
+  if (!connectionId) throw new Error("Falta o ID do Call Control App da Telnyx em Configurações");
+  const r = await tx.calls.dial({
+    connection_id: connectionId,
     to: numero,
     from: empresa.telefone,
     webhook_url: `${process.env.PUBLIC_URL}/telnyx/webhook`,
@@ -34,13 +47,17 @@ export async function discar({ empresa, numero, chamada }) {
   return r.data.call_control_id;
 }
 
-export const desligar = (ccid) => telnyx?.calls.actions.hangup(ccid, {}).catch((e) => console.error("[telnyx] hangup:", e.message));
+export const desligar = (ccid) => telnyx()?.calls.actions.hangup(ccid, {}).catch((e) => console.error("[telnyx] hangup:", e.message));
 export const transferir = (ccid, para) =>
-  telnyx?.calls.actions.transfer(ccid, { to: para }).catch((e) => console.error("[telnyx] transfer:", e.message));
+  telnyx()?.calls.actions.transfer(ccid, { to: para }).catch((e) => console.error("[telnyx] transfer:", e.message));
 
 /** Lê e valida o webhook. Sem TELNYX_PUBLIC_KEY a assinatura não é conferida (só para testes). */
 export async function lerWebhook(corpo, headers) {
-  if (telnyx && TELNYX_PUBLIC_KEY) return telnyx.webhooks.unwrap(corpo, { headers });
+  const publicKey = process.env.TELNYX_PUBLIC_KEY;
+  if (publicKey) {
+    const tx = telnyx() || new Telnyx({ apiKey: "sem-chave", publicKey });
+    return tx.webhooks.unwrap(corpo, { headers });
+  }
   if (process.env.NODE_ENV === "production") throw new Error("Defina TELNYX_PUBLIC_KEY para validar os webhooks");
   return JSON.parse(corpo);
 }
@@ -63,7 +80,7 @@ export async function tratarEvento(evento, aoFinalizar) {
       status: "tocando",
       inicioEm: new Date().toISOString(),
     });
-    await telnyx.calls.actions.answer(ccid, STREAM());
+    await telnyx().calls.actions.answer(ccid, STREAM());
     return;
   }
 

@@ -3,8 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 
-const FILE = process.env.DB_FILE || path.resolve("data/db.json");
-const EMPTY = { empresas: [], chamadas: [], agendamentos: [], leads: [] };
+// No Render, se houver um disco montado em /var/data, os dados ficam nele (não somem ao reiniciar).
+export const DISCO_PERMANENTE = !process.env.DB_FILE && fs.existsSync("/var/data");
+const FILE = process.env.DB_FILE || (DISCO_PERMANENTE ? "/var/data/db.json" : path.resolve("data/db.json"));
+const EMPTY = { empresas: [], chamadas: [], agendamentos: [], leads: [], config: {} };
 
 let data = load();
 let timer = null;
@@ -17,13 +19,25 @@ function load() {
   }
 }
 
+function gravar() {
+  clearTimeout(timer);
+  timer = null;
+  fs.mkdirSync(path.dirname(FILE), { recursive: true });
+  fs.writeFileSync(FILE + ".tmp", JSON.stringify(data, null, 2));
+  fs.renameSync(FILE + ".tmp", FILE);
+}
+
 function persist() {
   clearTimeout(timer);
-  timer = setTimeout(() => {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + ".tmp", JSON.stringify(data, null, 2));
-    fs.renameSync(FILE + ".tmp", FILE);
-  }, 200);
+  timer = setTimeout(gravar, 200);
+}
+
+// Ao desligar (ex.: atualização no Render), grava o que estiver pendente antes de sair.
+for (const sinal of ["SIGTERM", "SIGINT"]) {
+  process.once(sinal, () => {
+    if (timer) gravar();
+    process.exit(0);
+  });
 }
 
 export const id = () => crypto.randomUUID();
@@ -53,4 +67,13 @@ export const db = {
     return data[col].length !== before;
   },
   save: persist,
+  // Configurações (chaves de API e senha do painel), guardadas só no servidor.
+  config: () => data.config,
+  setConfig(patch) {
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === null || v === "") delete data.config[k];
+      else data.config[k] = v;
+    }
+    persist();
+  },
 };

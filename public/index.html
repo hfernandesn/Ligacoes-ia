@@ -47,6 +47,7 @@
     <button data-tab="ligar">Ligar / Campanha</button>
     <button data-tab="chamadas">Chamadas</button>
     <button data-tab="resultados">Leads & Agenda</button>
+    <button data-tab="config">⚙️ Configurações</button>
   </nav>
 </header>
 <main>
@@ -126,6 +127,16 @@
     <div class="card hide" id="detalhe"></div>
   </section>
 
+  <!-- CONFIGURAÇÕES -->
+  <section id="config" class="hide">
+    <div class="card">
+      <h3 style="margin-top:0">Chaves dos serviços</h3>
+      <p class="mut">Cole cada chave no campo e toque em Salvar. Elas ficam guardadas só no seu servidor; as secretas nunca são mostradas de volta (só os 4 últimos caracteres). Campo vazio = mantém o que já está salvo.</p>
+      <div id="camposConfig"></div>
+      <div class="row" style="margin-top:14px"><button class="btn" onclick="salvarConfig()">Salvar</button></div>
+    </div>
+  </section>
+
   <!-- RESULTADOS -->
   <section id="resultados" class="hide">
     <div class="card"><h3 style="margin-top:0">Agendamentos</h3><table><thead><tr><th>Data/hora</th><th>Cliente</th><th>Telefone</th><th>Assunto</th><th>Obs.</th></tr></thead><tbody id="listaAg"></tbody></table></div>
@@ -142,15 +153,36 @@ let empresas = [];
 
 function toast(t) { const el = $("#toast"); el.textContent = t; el.style.display = "block"; clearTimeout(el._t); el._t = setTimeout(() => el.style.display = "none", 3500); }
 
-async function api(url, opts = {}) {
+let pedindoSenha = null;
+async function pedirSenha(criar) {
+  if (criar) {
+    const s1 = prompt("Primeiro acesso: crie a senha do painel (mínimo 8 caracteres):");
+    if (!s1) return false;
+    if (prompt("Digite a senha de novo para confirmar:") !== s1) { alert("As senhas não conferem."); return false; }
+    const r = await fetch("/api/criar-senha", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ senha: s1 }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { alert(j.erro || "Não foi possível criar a senha"); return false; }
+    localStorage.setItem("token", s1);
+    alert("Senha criada! Guarde-a bem.");
+    return true;
+  }
+  const t = prompt("Senha do painel:");
+  if (!t) return false;
+  localStorage.setItem("token", t);
+  return true;
+}
+async function api(url, opts = {}, tentativa = 0) {
   const token = localStorage.getItem("token");
   const r = await fetch("/api" + url, {
     ...opts,
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
-  if (r.status === 401) { const t = prompt("Senha do painel (ADMIN_TOKEN):"); if (t) { localStorage.setItem("token", t); return api(url, opts); } }
   const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && tentativa < 3) {
+    pedindoSenha ??= pedirSenha(j.criarSenha).finally(() => (pedindoSenha = null));
+    if (await pedindoSenha) return api(url, opts, tentativa + 1);
+  }
   if (!r.ok) throw new Error(j.erro || "Erro " + r.status);
   return j;
 }
@@ -160,7 +192,7 @@ $("#nav").onclick = (e) => {
   const tab = e.target.dataset.tab; if (!tab) return;
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b === e.target));
   document.querySelectorAll("main > section").forEach((s) => s.classList.toggle("hide", s.id !== tab));
-  ({ painel: carregarPainel, empresas: carregarEmpresas, chamadas: carregarChamadas, resultados: carregarResultados, simulador: carregarEmpresas, ligar: carregarEmpresas })[tab]?.();
+  ({ painel: carregarPainel, empresas: carregarEmpresas, chamadas: carregarChamadas, resultados: carregarResultados, config: carregarConfig, simulador: carregarEmpresas, ligar: carregarEmpresas })[tab]?.();
 };
 
 // ---------- painel ----------
@@ -168,14 +200,14 @@ async function carregarPainel() {
   const [s, st] = await Promise.all([api("/estatisticas"), api("/status")]);
   const itens = [["Ligações", s.total], ["Recebidas", s.entrada], ["Realizadas", s.saida], ["Atendidas", s.atendidas], ["Transferidas", s.transferidas], ["Agendamentos", s.agendamentos], ["Leads", s.leads], ["Duração média", s.duracaoMedia + "s"]];
   $("#stats").innerHTML = itens.map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join("");
-  const ok = (v, falta) => v ? "✅ configurado" : "⚠️ " + falta;
+  const ok = (v) => v ? "✅ configurado" : "⚠️ falta — cole em ⚙️ Configurações";
   $("#statusSis").innerHTML = `<b>Status do sistema</b><br>
-    Claude (Anthropic): ${ok(st.claude, "falta ANTHROPIC_API_KEY")}<br>
-    Telnyx (telefone): ${ok(st.telnyx, "falta TELNYX_API_KEY — use o Simulador")}<br>
-    Deepgram (ouvir): ${ok(st.deepgram, "falta DEEPGRAM_API_KEY")}<br>
-    Cartesia (falar): ${ok(st.cartesia, "falta CARTESIA_API_KEY ou CARTESIA_VOICE_ID")}<br>
-    Webhook do Call Control App: <code>${esc(st.publicUrl)}/telnyx/webhook</code><br>
-    Painel protegido por senha: ${st.protegido ? "✅ sim" : "⚠️ não — defina ADMIN_TOKEN"}`;
+    Claude (Anthropic): ${ok(st.claude)}<br>
+    Telnyx (telefone): ${ok(st.telnyx)}<br>
+    Deepgram (ouvir): ${ok(st.deepgram)}<br>
+    Cartesia (falar): ${ok(st.cartesia)}<br>
+    Armazenamento: ${st.discoPermanente ? "✅ disco permanente" : "⚠️ temporário — no Render, adicione um disco em /var/data, senão as configurações somem ao reiniciar"}<br>
+    Webhook do Call Control App: <code>${esc(st.publicUrl)}/telnyx/webhook</code>`;
 }
 
 // ---------- empresas ----------
@@ -272,6 +304,25 @@ async function verChamada(id) {
     ${(c.eventos || []).length ? `<p><b>Ações do agente:</b><br>${c.eventos.map((e) => `• ${esc(e.ferramenta)} — ${esc(e.resultado)}`).join("<br>")}</p>` : ""}
     <div class="chat" style="height:auto;max-height:500px">${(c.transcricao || []).map((t) => `<div class="msg ${t.quem}">${esc(t.texto)}</div>`).join("")}</div>`;
   $("#detalhe").classList.remove("hide"); $("#detalhe").scrollIntoView({ behavior: "smooth" });
+}
+
+// ---------- configurações ----------
+async function carregarConfig() {
+  const lista = await api("/config");
+  $("#camposConfig").innerHTML = lista.map((c) => `
+    <label>${esc(c.nome)} ${c.configurado ? "✅" : "⚠️"}</label>
+    <input id="cfg_${c.chave}" type="${c.secreta ? "password" : "text"}" autocomplete="off" autocapitalize="off" spellcheck="false"
+      placeholder="${c.configurado ? (c.secreta ? "salva (" + esc(c.valor) + ") — cole outra para trocar" : esc(c.valor)) : "cole aqui"}" />`).join("");
+}
+async function salvarConfig() {
+  const inputs = [...document.querySelectorAll("#camposConfig input")];
+  const body = Object.fromEntries(inputs.filter((i) => i.value.trim()).map((i) => [i.id.slice(4), i.value.trim()]));
+  if (!Object.keys(body).length) return toast("Nenhum campo preenchido");
+  try {
+    const r = await api("/config", { method: "PUT", body });
+    toast(`Salvo: ${r.salvas.length} chave(s)`);
+    carregarConfig();
+  } catch (e) { toast(e.message); }
 }
 
 // ---------- resultados ----------

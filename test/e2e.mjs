@@ -57,13 +57,13 @@ const app = spawn("node", ["src/server.js"], {
   env: { ...process.env, PORT: "4000", PUBLIC_URL: APP, DB_FILE: `${(await import("node:os")).tmpdir()}/ligacoes-ia-teste-${Date.now()}.json`,
     TELNYX_API_KEY: "tx", TELNYX_BASE_URL: "http://localhost:4100/v2", TELNYX_CONNECTION_ID: "conn-1",
     DEEPGRAM_API_KEY: "dg-key", DEEPGRAM_URL: "ws://localhost:4100", CARTESIA_API_KEY: "cart-key", CARTESIA_VOICE_ID: "voz-pt",
-    CARTESIA_URL: "http://localhost:4100", ANTHROPIC_API_KEY: "sk-test", ANTHROPIC_BASE_URL: "http://localhost:4100", SILENCIO_SEG: "60" },
+    CARTESIA_URL: "http://localhost:4100", ANTHROPIC_API_KEY: "sk-test", ANTHROPIC_BASE_URL: "http://localhost:4100", SILENCIO_SEG: "60", ADMIN_TOKEN: "senha-teste" },
 });
 app.stdout.on("data", (d) => process.stdout.write("  [app] " + d));
 app.stderr.on("data", (d) => process.stdout.write("  [app-err] " + d));
 await sleep(1500);
 
-const j = (url, body) => fetch(APP + url, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) }).then((r) => r.json());
+const j = (url, body) => fetch(APP + url, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer senha-teste" }, body: body && JSON.stringify(body) }).then((r) => r.json());
 const empresa = await j("/api/empresas", { nome: "Clínica Sorriso", telefone: "+551140000000", saudacao: "Olá, Clínica Sorriso!", numeroTransferencia: "+5511988887777" });
 const webhook = (event_type, payload) => fetch(APP + "/telnyx/webhook", { method: "POST", body: JSON.stringify({ data: { event_type, payload } }) });
 

@@ -7,8 +7,12 @@ import { db } from "./db.js";
 import { responder, resumir } from "./agente.js";
 import { telnyx, discar as discarTelnyx, lerWebhook, tratarEvento } from "./telefonia.js";
 import { tratarMidia } from "./sessao.js";
+import { aplicarConfigSalva, listarConfig, salvarConfig, precisaCriarSenha, criarSenha, senhaConfere } from "./config.js";
+import { DISCO_PERMANENTE } from "./db.js";
 
-const { PORT = 3000, ADMIN_TOKEN } = process.env;
+aplicarConfigSalva(); // chaves salvas pelo painel valem antes de tudo
+
+const { PORT = 3000 } = process.env;
 // No Render, o endereço público vem pronto em RENDER_EXTERNAL_URL.
 process.env.PUBLIC_URL ||= process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`;
 const { PUBLIC_URL } = process.env;
@@ -55,10 +59,23 @@ app.use(express.static(path.resolve("public")));
 
 // ======================= API do painel =======================
 const api = express.Router();
-api.use((req, res, next) => {
-  if (!ADMIN_TOKEN) return next();
-  return req.get("Authorization") === `Bearer ${ADMIN_TOKEN}` ? next() : res.status(401).json({ erro: "Não autorizado" });
+// Primeiro acesso: cria a senha do painel (só funciona enquanto não houver senha).
+api.post("/criar-senha", (req, res) => {
+  try {
+    criarSenha(req.body?.senha);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ erro: err.message });
+  }
 });
+api.use((req, res, next) => {
+  if (precisaCriarSenha()) return res.status(401).json({ erro: "Crie a senha do painel", criarSenha: true });
+  const token = (req.get("Authorization") || "").replace(/^Bearer /, "");
+  return senhaConfere(token) ? next() : res.status(401).json({ erro: "Senha incorreta" });
+});
+
+api.get("/config", (req, res) => res.json(listarConfig()));
+api.put("/config", (req, res) => res.json({ salvas: salvarConfig(req.body), config: listarConfig() }));
 
 const CAMPOS_EMPRESA = [
   "nome", "telefone", "nomeAgente", "saudacao", "objetivo", "baseConhecimento",
@@ -68,12 +85,13 @@ const pick = (o) => Object.fromEntries(CAMPOS_EMPRESA.filter((k) => k in o).map(
 
 api.get("/status", (req, res) =>
   res.json({
-    telnyx: !!telnyx,
+    telnyx: !!telnyx(),
     deepgram: !!process.env.DEEPGRAM_API_KEY,
     cartesia: !!process.env.CARTESIA_API_KEY && !!process.env.CARTESIA_VOICE_ID,
     claude: !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN),
     publicUrl: PUBLIC_URL,
-    protegido: !!ADMIN_TOKEN,
+    protegido: true,
+    discoPermanente: DISCO_PERMANENTE || !!process.env.DB_FILE,
   }),
 );
 
@@ -215,7 +233,8 @@ server.listen(PORT, () => {
     ["DEEPGRAM_API_KEY", process.env.DEEPGRAM_API_KEY], ["CARTESIA_API_KEY", process.env.CARTESIA_API_KEY],
     ["CARTESIA_VOICE_ID", process.env.CARTESIA_VOICE_ID],
   ].filter(([, v]) => !v).map(([k]) => k);
-  if (faltando.length) console.log(`   ⚠ Falta configurar: ${faltando.join(", ")} (o Simulador funciona só com o Claude)`);
+  if (faltando.length) console.log(`   ⚠ Falta configurar: ${faltando.join(", ")} (configure em Painel → Configurações)`);
   if (!process.env.TELNYX_PUBLIC_KEY) console.log("   ⚠ TELNYX_PUBLIC_KEY vazio: webhooks sem verificação de assinatura.");
-  if (!ADMIN_TOKEN) console.log("   ⚠ ADMIN_TOKEN vazio: o painel está sem senha.");
+  if (precisaCriarSenha()) console.log("   ⚠ Painel sem senha: abra o painel e crie a senha no primeiro acesso.");
+  if (!DISCO_PERMANENTE && !process.env.DB_FILE) console.log("   ⚠ Sem disco permanente: dados e configurações somem ao reiniciar (no Render, adicione um disco em /var/data).");
 });

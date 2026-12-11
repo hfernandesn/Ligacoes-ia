@@ -2,7 +2,17 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { db } from "./db.js";
 
-const client = new Anthropic(); // lê ANTHROPIC_API_KEY (ou perfil do `ant auth login`)
+// O cliente é recriado se a chave mudar (ela pode ser trocada pelo painel sem reiniciar).
+let _client = null;
+let _chave = null;
+function client() {
+  const chave = process.env.ANTHROPIC_API_KEY;
+  if (!_client || chave !== _chave) {
+    _client = new Anthropic(); // lê ANTHROPIC_API_KEY
+    _chave = chave;
+  }
+  return _client;
+}
 const MODEL = process.env.AGENTE_MODELO || "claude-opus-5-5";
 // Voz exige respostas rápidas: "low" reduz a latência. Suba para "medium" se quiser mais raciocínio.
 const EFFORT = process.env.AGENTE_EFFORT || "low";
@@ -175,7 +185,7 @@ export async function responder(chamada, empresa, falaCliente) {
 
   try {
     for (let i = 0; i < 6; i++) {
-      const resp = await client.beta.messages.create({
+      const resp = await client().beta.messages.create({
         model: MODEL,
         max_tokens: 16000,
         betas: BETAS,
@@ -251,7 +261,7 @@ export async function resumir(chamada, empresa) {
   if (!chamada.transcricao?.length) return null;
   const texto = chamada.transcricao.map((t) => `${t.quem === "agente" ? "Agente" : "Cliente"}: ${t.texto}`).join("\n");
   try {
-    const resp = await client.beta.messages.create({
+    const resp = await client().beta.messages.create({
       model: MODEL,
       max_tokens: 16000,
       betas: BETAS,
