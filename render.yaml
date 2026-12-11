@@ -4,6 +4,7 @@ services:
   - type: web
     name: ligacoes-ia
     runtime: node
+    region: virginia # EUA (leste): mais perto do Brasil e das APIs
     plan: starter # o plano grátis "dorme" e faria as ligações falharem
     buildCommand: npm install
     startCommand: npm start
