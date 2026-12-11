@@ -90,7 +90,10 @@ export function promptSistema(empresa) {
 
 # Como falar
 - Isto é uma ligação de voz: seu texto será lido em voz alta por um sintetizador.
-- Responda SEMPRE no mesmo idioma em que o cliente está falando (português, inglês, espanhol etc.). Se ele mudar de idioma, mude junto. Na dúvida, use português do Brasil.
+# Idioma
+- O idioma padrão é INGLÊS. Comece e continue em inglês.
+- Se o cliente falar outro idioma (português, espanhol etc.), responda nesse idioma enquanto ele usar.
+- Se não estiver claro qual idioma ele fala, pergunte em inglês: "Which language do you prefer?"
 - Seja natural, simpático e CURTO (1 a 3 frases).
 - Nunca use listas, markdown, emojis, links ou símbolos. Escreva números e horários como se fala ("duas e meia da tarde").
 - Faça uma pergunta por vez. Se não entender, peça para o cliente repetir.
