@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ligações IA — Painel</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --tx:#1d2330; --mut:#6b7385; --pri:#2f5bea; --ok:#1a8f5a; --bad:#c23b3b; --bd:#e3e6ec; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--tx); }
+  header { background:#141a2b; color:#fff; padding:14px 24px; display:flex; align-items:center; gap:24px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  nav button { background:none; border:0; color:#b9c2d8; font:inherit; padding:6px 10px; cursor:pointer; border-radius:6px; }
+  nav button.on, nav button:hover { background:#26304a; color:#fff; }
+  main { max-width:1100px; margin:24px auto; padding:0 16px; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:10px; padding:18px; margin-bottom:16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  .stat b { display:block; font-size:26px; } .stat span { color:var(--mut); font-size:13px; }
+  label { display:block; font-size:13px; color:var(--mut); margin:10px 0 4px; }
+  input, textarea, select { width:100%; padding:8px 10px; border:1px solid var(--bd); border-radius:6px; font:inherit; background:#fff; }
+  textarea { min-height:80px; resize:vertical; }
+  .btn { background:var(--pri); color:#fff; border:0; padding:9px 16px; border-radius:6px; font:inherit; cursor:pointer; }
+  .btn.sec { background:#e8ecf5; color:var(--tx); } .btn.bad { background:var(--bad); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  table { width:100%; border-collapse:collapse; } th, td { text-align:left; padding:8px; border-bottom:1px solid var(--bd); font-size:14px; vertical-align:top; }
+  th { color:var(--mut); font-weight:500; }
+  tr.click { cursor:pointer; } tr.click:hover { background:#f2f5fb; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:0 16px; } @media (max-width:700px){ .two{grid-template-columns:1fr;} }
+  .tag { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; background:#eef1f7; }
+  .tag.positivo{background:#dff3e8;color:var(--ok)} .tag.negativo{background:#f8e1e1;color:var(--bad)}
+  .chat { height:380px; overflow:auto; background:#f3f5f9; border-radius:8px; padding:12px; }
+  .msg { max-width:75%; padding:8px 12px; border-radius:10px; margin:6px 0; white-space:pre-wrap; }
+  .msg.agente { background:#fff; border:1px solid var(--bd); } .msg.cliente { background:var(--pri); color:#fff; margin-left:auto; }
+  .msg.sis { background:none; color:var(--mut); font-size:13px; text-align:center; max-width:100%; }
+  .hide { display:none; } .mut { color:var(--mut); font-size:13px; }
+  #toast { position:fixed; bottom:20px; right:20px; background:#141a2b; color:#fff; padding:10px 16px; border-radius:8px; display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📞 Ligações IA</h1>
+  <nav id="nav">
+    <button data-tab="painel" class="on">Painel</button>
+    <button data-tab="empresas">Empresas</button>
+    <button data-tab="simulador">Simulador</button>
+    <button data-tab="ligar">Ligar / Campanha</button>
+    <button data-tab="chamadas">Chamadas</button>
+    <button data-tab="resultados">Leads & Agenda</button>
+  </nav>
+</header>
+<main>
+  <!-- PAINEL -->
+  <section id="painel">
+    <div class="card"><div class="grid" id="stats"></div></div>
+    <div class="card" id="statusSis"></div>
+  </section>
+
+  <!-- EMPRESAS -->
+  <section id="empresas" class="hide">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">Empresas</h3><button class="btn" onclick="editarEmpresa()">+ Nova empresa</button></div>
+      <table><thead><tr><th>Nome</th><th>Telefone (Telnyx)</th><th>Agente</th><th></th></tr></thead><tbody id="listaEmpresas"></tbody></table>
+    </div>
+    <div class="card hide" id="formEmpresa">
+      <h3 id="tituloForm" style="margin-top:0">Nova empresa</h3>
+      <input type="hidden" id="e_id" />
+      <div class="two">
+        <div><label>Nome da empresa *</label><input id="e_nome" /></div>
+        <div><label>Número Telnyx (formato +5511...)</label><input id="e_telefone" placeholder="+551140000000" /></div>
+        <div><label>Nome do agente</label><input id="e_nomeAgente" placeholder="Ana, assistente virtual" /></div>
+        <div><label>Número para transferir a um humano</label><input id="e_numeroTransferencia" placeholder="+5511999999999" /></div>
+        <div><label>ID da voz Cartesia (vazio = CARTESIA_VOICE_ID do .env)</label><input id="e_vozCartesia" placeholder="ex.: id de uma voz em português" /></div>
+        <div class="row"><div style="flex:1"><label>Ligar a partir de (h)</label><input id="e_horarioInicio" type="number" value="8" /></div><div style="flex:1"><label>até (h)</label><input id="e_horarioFim" type="number" value="20" /></div></div>
+      </div>
+      <label>Saudação (primeira frase da ligação)</label><input id="e_saudacao" placeholder="Olá! Aqui é a Ana, da Clínica Sorriso. Como posso ajudar?" />
+      <label>Objetivo do agente</label><textarea id="e_objetivo" placeholder="Ex.: Agendar avaliações odontológicas e tirar dúvidas sobre tratamentos."></textarea>
+      <label>Base de conhecimento (serviços, preços, horários, endereço, políticas, perguntas frequentes)</label><textarea id="e_baseConhecimento" style="min-height:160px"></textarea>
+      <label>Recado para caixa postal (ligações ativas)</label><input id="e_recadoCaixaPostal" />
+      <div class="row" style="margin-top:14px"><button class="btn" onclick="salvarEmpresa()">Salvar</button><button class="btn sec" onclick="$('#formEmpresa').classList.add('hide')">Cancelar</button></div>
+    </div>
+  </section>
+
+  <!-- SIMULADOR -->
+  <section id="simulador" class="hide">
+    <div class="card">
+      <div class="row"><select id="simEmpresa" style="max-width:300px"></select><button class="btn" onclick="iniciarSim()">Iniciar ligação de teste</button>
+        <label class="row" style="margin:0"><input type="checkbox" id="simVoz" style="width:auto" checked /> Ler respostas em voz alta</label></div>
+      <p class="mut">Teste o agente sem telefone. Usa o mesmo motor das ligações reais (inclusive agendamentos e leads).</p>
+      <div class="chat" id="chat"></div>
+      <div class="row" style="margin-top:10px">
+        <input id="simTexto" placeholder="Digite como se fosse o cliente..." onkeydown="if(event.key==='Enter')enviarSim()" disabled />
+        <button class="btn sec" id="btnMic" onclick="falarMic()" disabled title="Falar pelo microfone">🎤</button>
+        <button class="btn" id="btnEnviar" onclick="enviarSim()" disabled>Enviar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- LIGAR -->
+  <section id="ligar" class="hide">
+    <div class="card">
+      <h3 style="margin-top:0">Ligação única</h3>
+      <div class="two">
+        <div><label>Empresa</label><select id="lEmpresa"></select></div>
+        <div><label>Número do cliente</label><input id="lNumero" placeholder="+5511999999999" /></div>
+      </div>
+      <label>Contexto sobre o cliente (opcional — o agente usa na conversa)</label><input id="lContexto" placeholder="Ex.: João, pediu orçamento de clareamento semana passada" />
+      <div class="row" style="margin-top:12px"><button class="btn" onclick="ligar()">Ligar agora</button></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Campanha (lista de contatos)</h3>
+      <label>Empresa</label><select id="cEmpresa"></select>
+      <label>Contatos — um por linha: <code>+5511999999999; contexto opcional</code></label>
+      <textarea id="cLista" style="min-height:140px" placeholder="+5511911111111; Maria, cliente desde 2022&#10;+5511922222222; Pedro, orçamento pendente"></textarea>
+      <label>Intervalo entre ligações (segundos)</label><input id="cIntervalo" type="number" value="60" style="max-width:160px" />
+      <div class="row" style="margin-top:12px"><button class="btn" onclick="campanha()">Iniciar campanha</button></div>
+    </div>
+  </section>
+
+  <!-- CHAMADAS -->
+  <section id="chamadas" class="hide">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">Histórico de chamadas</h3><button class="btn sec" onclick="carregarChamadas()">Atualizar</button></div>
+      <table><thead><tr><th>Quando</th><th>Empresa</th><th>Tipo</th><th>Cliente</th><th>Status</th><th>Resultado</th></tr></thead><tbody id="listaChamadas"></tbody></table>
+    </div>
+    <div class="card hide" id="detalhe"></div>
+  </section>
+
+  <!-- RESULTADOS -->
+  <section id="resultados" class="hide">
+    <div class="card"><h3 style="margin-top:0">Agendamentos</h3><table><thead><tr><th>Data/hora</th><th>Cliente</th><th>Telefone</th><th>Assunto</th><th>Obs.</th></tr></thead><tbody id="listaAg"></tbody></table></div>
+    <div class="card"><h3 style="margin-top:0">Leads</h3><table><thead><tr><th>Nome</th><th>Telefone</th><th>E-mail</th><th>Interesse</th><th>Temp.</th></tr></thead><tbody id="listaLeads"></tbody></table></div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const dt = (s) => s ? new Date(s).toLocaleString("pt-BR") : "";
+let empresas = [];
+
+function toast(t) { const el = $("#toast"); el.textContent = t; el.style.display = "block"; clearTimeout(el._t); el._t = setTimeout(() => el.style.display = "none", 3500); }
+
+async function api(url, opts = {}) {
+  const token = localStorage.getItem("token");
+  const r = await fetch("/api" + url, {
+    ...opts,
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  if (r.status === 401) { const t = prompt("Senha do painel (ADMIN_TOKEN):"); if (t) { localStorage.setItem("token", t); return api(url, opts); } }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || "Erro " + r.status);
+  return j;
+}
+
+// ---------- navegação ----------
+$("#nav").onclick = (e) => {
+  const tab = e.target.dataset.tab; if (!tab) return;
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b === e.target));
+  document.querySelectorAll("main > section").forEach((s) => s.classList.toggle("hide", s.id !== tab));
+  ({ painel: carregarPainel, empresas: carregarEmpresas, chamadas: carregarChamadas, resultados: carregarResultados, simulador: carregarEmpresas, ligar: carregarEmpresas })[tab]?.();
+};
+
+// ---------- painel ----------
+async function carregarPainel() {
+  const [s, st] = await Promise.all([api("/estatisticas"), api("/status")]);
+  const itens = [["Ligações", s.total], ["Recebidas", s.entrada], ["Realizadas", s.saida], ["Atendidas", s.atendidas], ["Transferidas", s.transferidas], ["Agendamentos", s.agendamentos], ["Leads", s.leads], ["Duração média", s.duracaoMedia + "s"]];
+  $("#stats").innerHTML = itens.map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join("");
+  const ok = (v, falta) => v ? "✅ configurado" : "⚠️ " + falta;
+  $("#statusSis").innerHTML = `<b>Status do sistema</b><br>
+    Claude (Anthropic): ${ok(st.claude, "falta ANTHROPIC_API_KEY")}<br>
+    Telnyx (telefone): ${ok(st.telnyx, "falta TELNYX_API_KEY — use o Simulador")}<br>
+    Deepgram (ouvir): ${ok(st.deepgram, "falta DEEPGRAM_API_KEY")}<br>
+    Cartesia (falar): ${ok(st.cartesia, "falta CARTESIA_API_KEY ou CARTESIA_VOICE_ID")}<br>
+    Webhook do Call Control App: <code>${esc(st.publicUrl)}/telnyx/webhook</code><br>
+    Painel protegido por senha: ${st.protegido ? "✅ sim" : "⚠️ não — defina ADMIN_TOKEN"}`;
+}
+
+// ---------- empresas ----------
+const CAMPOS = ["nome","telefone","nomeAgente","numeroTransferencia","vozCartesia","horarioInicio","horarioFim","saudacao","objetivo","baseConhecimento","recadoCaixaPostal"];
+async function carregarEmpresas() {
+  empresas = await api("/empresas");
+  $("#listaEmpresas").innerHTML = empresas.map((e) => `<tr><td>${esc(e.nome)}</td><td>${esc(e.telefone || "—")}</td><td>${esc(e.nomeAgente || "")}</td>
+    <td style="text-align:right"><button class="btn sec" onclick="editarEmpresa('${e.id}')">Editar</button> <button class="btn bad" onclick="excluirEmpresa('${e.id}')">Excluir</button></td></tr>`).join("") || `<tr><td colspan="4" class="mut">Nenhuma empresa ainda. Clique em “Nova empresa”.</td></tr>`;
+  const opts = empresas.map((e) => `<option value="${e.id}">${esc(e.nome)}</option>`).join("");
+  ["#simEmpresa", "#lEmpresa", "#cEmpresa"].forEach((s) => { const v = $(s).value; $(s).innerHTML = opts; if (v) $(s).value = v; });
+}
+function editarEmpresa(id) {
+  const e = empresas.find((x) => x.id === id) || { horarioInicio: 8, horarioFim: 20 };
+  $("#e_id").value = e.id || "";
+  CAMPOS.forEach((k) => $("#e_" + k).value = e[k] ?? "");
+  $("#tituloForm").textContent = id ? "Editar empresa" : "Nova empresa";
+  $("#formEmpresa").classList.remove("hide"); $("#formEmpresa").scrollIntoView({ behavior: "smooth" });
+}
+async function salvarEmpresa() {
+  const body = Object.fromEntries(CAMPOS.map((k) => [k, $("#e_" + k).value.trim()]));
+  const id = $("#e_id").value;
+  try {
+    await api(id ? "/empresas/" + id : "/empresas", { method: id ? "PUT" : "POST", body });
+    $("#formEmpresa").classList.add("hide"); toast("Empresa salva"); carregarEmpresas();
+  } catch (e) { toast(e.message); }
+}
+async function excluirEmpresa(id) { if (confirm("Excluir esta empresa?")) { await api("/empresas/" + id, { method: "DELETE" }); carregarEmpresas(); } }
+
+// ---------- simulador ----------
+let simId = null;
+function bolha(quem, texto) { const d = document.createElement("div"); d.className = "msg " + quem; d.textContent = texto; $("#chat").append(d); $("#chat").scrollTop = 1e9; }
+function falarAlto(t) {
+  if (!$("#simVoz").checked || !window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(t); u.lang = "pt-BR"; speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+function habilitar(on) { ["#simTexto", "#btnEnviar", "#btnMic"].forEach((s) => $(s).disabled = !on); if (on) $("#simTexto").focus(); }
+async function iniciarSim() {
+  if (!$("#simEmpresa").value) return toast("Cadastre uma empresa primeiro");
+  $("#chat").innerHTML = "";
+  const r = await api("/simulador", { method: "POST", body: { empresaId: $("#simEmpresa").value } });
+  simId = r.chamadaId; bolha("sis", "📞 Ligação iniciada"); bolha("agente", r.fala); falarAlto(r.fala); habilitar(true);
+}
+async function enviarSim() {
+  const t = $("#simTexto").value.trim(); if (!t || !simId) return;
+  $("#simTexto").value = ""; bolha("cliente", t); habilitar(false);
+  const ini = Date.now();
+  try {
+    const r = await api("/simulador/" + simId, { method: "POST", body: { texto: t } });
+    bolha("agente", r.fala); falarAlto(r.fala);
+    bolha("sis", `resposta em ${((Date.now() - ini) / 1000).toFixed(1)}s`);
+    if (r.acao) { bolha("sis", r.acao === "transferir" ? "↪️ Transferido para atendente humano" : "📴 Ligação encerrada pelo agente"); simId = null; return; }
+    habilitar(true);
+  } catch (e) { bolha("sis", "Erro: " + e.message); habilitar(true); }
+}
+function falarMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast("Seu navegador não suporta reconhecimento de voz (use o Chrome)");
+  const rec = new SR(); rec.lang = "pt-BR"; $("#btnMic").textContent = "⏺";
+  rec.onresult = (e) => { $("#simTexto").value = e.results[0][0].transcript; enviarSim(); };
+  rec.onend = () => $("#btnMic").textContent = "🎤";
+  rec.start();
+}
+
+// ---------- ligar ----------
+async function ligar() {
+  try {
+    await api("/ligar", { method: "POST", body: { empresaId: $("#lEmpresa").value, numero: $("#lNumero").value.trim(), contexto: $("#lContexto").value.trim() } });
+    toast("Ligando...");
+  } catch (e) { toast(e.message); }
+}
+async function campanha() {
+  const contatos = $("#cLista").value.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const [numero, ...rest] = l.split(";"); return { numero: numero.trim(), contexto: rest.join(";").trim() }; });
+  try {
+    const r = await api("/campanha", { method: "POST", body: { empresaId: $("#cEmpresa").value, contatos, intervaloSeg: $("#cIntervalo").value } });
+    toast(`Campanha iniciada: ${r.total} contatos`);
+  } catch (e) { toast(e.message); }
+}
+
+// ---------- chamadas ----------
+const TIPO = { entrada: "📥 Recebida", saida: "📤 Realizada", simulacao: "🧪 Teste" };
+async function carregarChamadas() {
+  if (!empresas.length) await carregarEmpresas();
+  const nome = (id) => empresas.find((e) => e.id === id)?.nome || "—";
+  const lista = await api("/chamadas");
+  $("#listaChamadas").innerHTML = lista.map((c) => `<tr class="click" onclick="verChamada('${c.id}')"><td>${dt(c.inicioEm)}</td><td>${esc(nome(c.empresaId))}</td><td>${TIPO[c.direcao] || c.direcao}</td>
+    <td>${esc(c.numeroCliente)}</td><td>${esc(c.status)}</td><td>${c.analise ? `<span class="tag ${c.analise.sentimento}">${esc(c.analise.resultado)}</span>` : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="mut">Nenhuma chamada ainda.</td></tr>`;
+}
+async function verChamada(id) {
+  const c = await api("/chamadas/" + id);
+  const a = c.analise;
+  $("#detalhe").innerHTML = `<h3 style="margin-top:0">Chamada — ${esc(c.numeroCliente)}</h3>
+    <p class="mut">${dt(c.inicioEm)} · ${TIPO[c.direcao] || ""} · ${esc(c.status)} ${c.duracaoSeg ? "· " + c.duracaoSeg + "s" : ""} ${c.erro ? "· erro: " + esc(c.erro) : ""}</p>
+    ${a ? `<p><b>Resumo:</b> ${esc(a.resumo)}<br><b>Sentimento:</b> <span class="tag ${a.sentimento}">${esc(a.sentimento)}</span> · <b>Resultado:</b> ${esc(a.resultado)}<br><b>Próximos passos:</b> ${esc(a.proximos_passos)}</p>` : ""}
+    ${(c.eventos || []).length ? `<p><b>Ações do agente:</b><br>${c.eventos.map((e) => `• ${esc(e.ferramenta)} — ${esc(e.resultado)}`).join("<br>")}</p>` : ""}
+    <div class="chat" style="height:auto;max-height:500px">${(c.transcricao || []).map((t) => `<div class="msg ${t.quem}">${esc(t.texto)}</div>`).join("")}</div>`;
+  $("#detalhe").classList.remove("hide"); $("#detalhe").scrollIntoView({ behavior: "smooth" });
+}
+
+// ---------- resultados ----------
+async function carregarResultados() {
+  const [ag, leads] = await Promise.all([api("/agendamentos"), api("/leads")]);
+  $("#listaAg").innerHTML = ag.map((a) => `<tr><td>${esc(a.data_hora)}</td><td>${esc(a.nome_cliente)}</td><td>${esc(a.telefone)}</td><td>${esc(a.assunto)}</td><td>${esc(a.observacoes)}</td></tr>`).join("") || `<tr><td colspan="5" class="mut">Nenhum agendamento.</td></tr>`;
+  $("#listaLeads").innerHTML = leads.map((l) => `<tr><td>${esc(l.nome)}</td><td>${esc(l.telefone)}</td><td>${esc(l.email)}</td><td>${esc(l.interesse)}</td><td>${esc(l.temperatura)}</td></tr>`).join("") || `<tr><td colspan="5" class="mut">Nenhum lead.</td></tr>`;
+}
+
+carregarPainel().catch((e) => toast(e.message));
+carregarEmpresas().catch(() => {});
+</script>
+</body>
+</html>
