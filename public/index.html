@@ -106,6 +106,7 @@
         <div><label>Número do cliente</label><input id="lNumero" placeholder="+5511999999999" /></div>
       </div>
       <label>Contexto sobre o cliente (opcional — o agente usa na conversa)</label><input id="lContexto" placeholder="Ex.: João, pediu orçamento de clareamento semana passada" />
+      <label class="row" style="margin-top:10px"><input type="checkbox" id="lIgnorarHorario" style="width:auto" /> Ignorar horário permitido (só para teste)</label>
       <div class="row" style="margin-top:12px"><button class="btn" onclick="ligar()">Ligar agora</button></div>
     </div>
     <div class="card">
@@ -274,7 +275,7 @@ function falarMic() {
 // ---------- ligar ----------
 async function ligar() {
   try {
-    await api("/ligar", { method: "POST", body: { empresaId: $("#lEmpresa").value, numero: $("#lNumero").value.trim(), contexto: $("#lContexto").value.trim() } });
+    await api("/ligar", { method: "POST", body: { empresaId: $("#lEmpresa").value, numero: $("#lNumero").value.trim(), contexto: $("#lContexto").value.trim(), ignorarHorario: $("#lIgnorarHorario").checked } });
     toast("Ligando...");
   } catch (e) { toast(e.message); }
 }
